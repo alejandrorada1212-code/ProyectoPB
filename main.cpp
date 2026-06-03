@@ -107,124 +107,202 @@ void mostrarLinea() {
 // Un usuario no puede tener mas de 2 carritos activos
 // =========================
 
-int contarCarritosActivosUsuario(vector<Carrito> carritos, int idUsuario) {
-    int contador = 0;
+int obtenerCantidadCarritosActivos(vector<Carrito> carritos, int idUsuario) {
+    int totalActivos = 0;
 
     for (int i = 0; i < (int)carritos.size(); i++) {
-        if (carritos[i].idUsuario == idUsuario && carritos[i].pagado == false) {
-            contador++;
+        bool mismoUsuario = (carritos[i].idUsuario == idUsuario);
+        bool carritoActivo = (carritos[i].pagado == false);
+
+        if (mismoUsuario && carritoActivo) {
+            totalActivos++;
         }
     }
 
-    return contador;
+    return totalActivos;
 }
 
-void crearCarrito(vector<Carrito>& carritos, vector<Usuario>& usuarios, int& siguienteCarrito, int idUsuario) {
+void crearCarrito(vector<Carrito>& carritos,
+                  vector<Usuario>& usuarios,
+                  int& siguienteCarrito,
+                  int idUsuario) {
+
     Usuario* usuario = buscarUsuario(usuarios, idUsuario);
 
     if (usuario == NULL) {
-        throw runtime_error("No existe el usuario.");
+        throw runtime_error("Usuario inexistente.");
     }
 
-    int carritosActivos = contarCarritosActivosUsuario(carritos, idUsuario);
+    int cantidadActivos = obtenerCantidadCarritosActivos(carritos, idUsuario);
 
-    if (carritosActivos >= 2) {
-        throw runtime_error("El usuario no puede tener mas de 2 carritos activos.");
+    if (cantidadActivos >= 2) {
+        throw runtime_error("Limite alcanzado: solo se permiten 2 carritos activos.");
     }
 
-    Carrito nuevoCarrito;
-    nuevoCarrito.idCarrito = siguienteCarrito;
-    nuevoCarrito.idUsuario = idUsuario;
-    nuevoCarrito.pagado = false;
+    Carrito carritoNuevo;
 
-    carritos.push_back(nuevoCarrito);
+    carritoNuevo.idCarrito = siguienteCarrito;
+    carritoNuevo.idUsuario = idUsuario;
+    carritoNuevo.pagado = false;
+
+    carritos.push_back(carritoNuevo);
+
+    cout << endl;
+    cout << "Carrito #" << siguienteCarrito
+         << " creado para "
+         << usuario->nombre << endl;
+
     siguienteCarrito++;
-
-    cout << "Carrito creado correctamente para el usuario " << usuario->nombre << endl;
 }
 
-void agregarProductoAlCarrito(vector<Carrito>& carritos, vector<Producto>& productos, int idCarrito, int idProducto, int cantidad) {
+void agregarProductoAlCarrito(vector<Carrito>& carritos,
+                              vector<Producto>& productos,
+                              int idCarrito,
+                              int idProducto,
+                              int cantidad) {
+
     if (cantidad <= 0) {
-        throw runtime_error("La cantidad debe ser mayor que cero.");
+        throw runtime_error("Cantidad invalida.");
     }
 
     Carrito* carrito = buscarCarrito(carritos, idCarrito);
     Producto* producto = buscarProducto(productos, idProducto);
 
     if (carrito == NULL) {
-        throw runtime_error("No existe el carrito.");
+        throw runtime_error("Carrito no encontrado.");
     }
 
     if (producto == NULL) {
-        throw runtime_error("No existe el producto.");
+        throw runtime_error("Producto no encontrado.");
     }
 
-    if (carrito->pagado == true) {
-        throw runtime_error("No se puede modificar un carrito ya pagado.");
+    if (carrito->pagado) {
+        throw runtime_error("No se puede editar un carrito pagado.");
     }
+
+    bool actualizado = false;
 
     for (int i = 0; i < (int)carrito->items.size(); i++) {
+
         if (carrito->items[i].producto.id == idProducto) {
-            carrito->items[i].cantidad += cantidad;
-            return;
+            carrito->items[i].cantidad =
+                carrito->items[i].cantidad + cantidad;
+
+            actualizado = true;
+
+            cout << "Cantidad modificada para "
+                 << producto->nombre << endl;
+
+            break;
         }
     }
 
-    ItemCarrito item;
-    item.producto = *producto;
-    item.cantidad = cantidad;
+    if (!actualizado) {
+        ItemCarrito nuevoItem;
 
-    carrito->items.push_back(item);
+        nuevoItem.producto = *producto;
+        nuevoItem.cantidad = cantidad;
+
+        carrito->items.push_back(nuevoItem);
+
+        cout << "Nuevo producto agregado: "
+             << producto->nombre << endl;
+    }
 }
 
-void listarProductosCarritoPorUsuario(vector<Carrito> carritos, vector<Usuario> usuarios, int idUsuario) {
-    Usuario usuarioEncontrado;
-    bool existeUsuario = false;
+void listarProductosCarritoPorUsuario(vector<Carrito> carritos,
+                                      vector<Usuario> usuarios,
+                                      int idUsuario) {
+
+    Usuario usuario;
+    bool usuarioValido = false;
 
     for (int i = 0; i < (int)usuarios.size(); i++) {
         if (usuarios[i].id == idUsuario) {
-            usuarioEncontrado = usuarios[i];
-            existeUsuario = true;
+            usuario = usuarios[i];
+            usuarioValido = true;
+            break;
         }
     }
 
-    if (!existeUsuario) {
-        cout << "No existe el usuario." << endl;
+    if (!usuarioValido) {
+        cout << "Usuario no registrado." << endl;
         return;
     }
 
     cout << endl;
-    cout << "PRODUCTOS DEL CARRITO POR USUARIO" << endl;
+    cout << "====== CONSULTA DE CARRITOS ======" << endl;
     mostrarLinea();
-    cout << "Usuario: " << usuarioEncontrado.id << " - " << usuarioEncontrado.nombre << endl;
+    cout << "Cliente: "
+         << usuario.nombre
+         << " (ID "
+         << usuario.id
+         << ")" << endl;
+    mostrarLinea();
 
-    bool tieneCarritos = false;
+    bool existenCarritos = false;
 
     for (int i = 0; i < (int)carritos.size(); i++) {
+
         if (carritos[i].idUsuario == idUsuario) {
-            tieneCarritos = true;
+
+            existenCarritos = true;
 
             cout << endl;
-            cout << "Carrito #" << carritos[i].idCarrito << endl;
-            cout << "Estado: " << (carritos[i].pagado ? "Pagado" : "Pendiente") << endl;
+            cout << "[ CARRITO "
+                 << carritos[i].idCarrito
+                 << " ]" << endl;
 
-            if (carritos[i].items.size() == 0) {
-                cout << "El carrito esta vacio." << endl;
+            if (carritos[i].pagado) {
+                cout << "Estado: FINALIZADO" << endl;
+            } else {
+                cout << "Estado: ACTIVO" << endl;
             }
 
-            for (int j = 0; j < (int)carritos[i].items.size(); j++) {
-                cout << "ID producto: " << carritos[i].items[j].producto.id << endl;
-                cout << "Nombre: " << carritos[i].items[j].producto.nombre << endl;
-                cout << "Cantidad: " << carritos[i].items[j].cantidad << endl;
-                cout << "Precio unitario: $" << carritos[i].items[j].producto.precio << endl;
-                cout << "Total producto: $" << carritos[i].items[j].producto.precio * carritos[i].items[j].cantidad << endl;
-                mostrarLinea();
+            if (carritos[i].items.empty()) {
+
+                cout << "No existen productos en este carrito." << endl;
+
+            } else {
+
+                double subtotal = 0;
+
+                for (int j = 0; j < (int)carritos[i].items.size(); j++) {
+
+                    ItemCarrito item = carritos[i].items[j];
+
+                    double totalItem =
+                        item.producto.precio * item.cantidad;
+
+                    subtotal += totalItem;
+
+                    cout << endl;
+                    cout << "Producto: "
+                         << item.producto.nombre << endl;
+
+                    cout << "Codigo: "
+                         << item.producto.id << endl;
+
+                    cout << "Cantidad: "
+                         << item.cantidad << endl;
+
+                    cout << "Valor unitario: $"
+                         << item.producto.precio << endl;
+
+                    cout << "Valor acumulado: $"
+                         << totalItem << endl;
+
+                    mostrarLinea();
+                }
+
+                cout << "Subtotal carrito: $"
+                     << subtotal << endl;
             }
         }
     }
 
-    if (!tieneCarritos) {
-        cout << "El usuario no tiene carritos registrados." << endl;
+    if (!existenCarritos) {
+        cout << "El usuario aun no tiene carritos asociados." << endl;
     }
 }
 
