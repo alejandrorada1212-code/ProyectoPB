@@ -1,0 +1,618 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <fstream>
+#include <iomanip>
+#include <map>
+#include <algorithm>
+#include <stdexcept>
+#include <cstdio>
+
+using namespace std;
+
+// =========================
+// STRUCTS BASE DEL PROYECTO
+// =========================
+
+struct Producto {
+    int id;
+    string nombre;
+    double precio;
+};
+
+struct ItemCarrito {
+    Producto producto;
+    int cantidad;
+};
+
+struct Usuario {
+    int id;
+    string nombre;
+    bool tieneBono;
+};
+
+struct Carrito {
+    int idCarrito;
+    int idUsuario;
+    vector<ItemCarrito> items;
+    bool pagado;
+};
+
+struct OrdenDeCompra {
+    int idOrden;
+    Usuario usuario;
+    vector<ItemCarrito> productos;
+    double subtotal;
+    double impuestos;
+    double envio;
+    double descuento;
+    double total;
+};
+
+struct VentaProducto {
+    int idProducto;
+    string nombreProducto;
+    int cantidadVendida;
+    vector<int> ordenes;
+};
+
+
+// =========================
+// FUNCIONES AUXILIARES
+// =========================
+
+Usuario* buscarUsuario(vector<Usuario>& usuarios, int idUsuario) {
+    for (int i = 0; i < (int)usuarios.size(); i++) {
+        if (usuarios[i].id == idUsuario) {
+            return &usuarios[i];
+        }
+    }
+    return NULL;
+}
+
+Producto* buscarProducto(vector<Producto>& productos, int idProducto) {
+    for (int i = 0; i < (int)productos.size(); i++) {
+        if (productos[i].id == idProducto) {
+            return &productos[i];
+        }
+    }
+    return NULL;
+}
+
+Carrito* buscarCarrito(vector<Carrito>& carritos, int idCarrito) {
+    for (int i = 0; i < (int)carritos.size(); i++) {
+        if (carritos[i].idCarrito == idCarrito) {
+            return &carritos[i];
+        }
+    }
+    return NULL;
+}
+
+double calcularSubtotalCarrito(Carrito carrito) {
+    double subtotal = 0;
+
+    for (int i = 0; i < (int)carrito.items.size(); i++) {
+        subtotal += carrito.items[i].producto.precio * carrito.items[i].cantidad;
+    }
+
+    return subtotal;
+}
+
+void mostrarLinea() {
+    cout << "----------------------------------------------" << endl;
+}
+
+
+// =========================
+// PUNTO 1 - PEDRO LEON
+// Listar productos del carrito por usuario
+// Un usuario no puede tener mas de 2 carritos activos
+// =========================
+
+int contarCarritosActivosUsuario(vector<Carrito> carritos, int idUsuario) {
+    int contador = 0;
+
+    for (int i = 0; i < (int)carritos.size(); i++) {
+        if (carritos[i].idUsuario == idUsuario && carritos[i].pagado == false) {
+            contador++;
+        }
+    }
+
+    return contador;
+}
+
+void crearCarrito(vector<Carrito>& carritos, vector<Usuario>& usuarios, int& siguienteCarrito, int idUsuario) {
+    Usuario* usuario = buscarUsuario(usuarios, idUsuario);
+
+    if (usuario == NULL) {
+        throw runtime_error("No existe el usuario.");
+    }
+
+    int carritosActivos = contarCarritosActivosUsuario(carritos, idUsuario);
+
+    if (carritosActivos >= 2) {
+        throw runtime_error("El usuario no puede tener mas de 2 carritos activos.");
+    }
+
+    Carrito nuevoCarrito;
+    nuevoCarrito.idCarrito = siguienteCarrito;
+    nuevoCarrito.idUsuario = idUsuario;
+    nuevoCarrito.pagado = false;
+
+    carritos.push_back(nuevoCarrito);
+    siguienteCarrito++;
+
+    cout << "Carrito creado correctamente para el usuario " << usuario->nombre << endl;
+}
+
+void agregarProductoAlCarrito(vector<Carrito>& carritos, vector<Producto>& productos, int idCarrito, int idProducto, int cantidad) {
+    if (cantidad <= 0) {
+        throw runtime_error("La cantidad debe ser mayor que cero.");
+    }
+
+    Carrito* carrito = buscarCarrito(carritos, idCarrito);
+    Producto* producto = buscarProducto(productos, idProducto);
+
+    if (carrito == NULL) {
+        throw runtime_error("No existe el carrito.");
+    }
+
+    if (producto == NULL) {
+        throw runtime_error("No existe el producto.");
+    }
+
+    if (carrito->pagado == true) {
+        throw runtime_error("No se puede modificar un carrito ya pagado.");
+    }
+
+    for (int i = 0; i < (int)carrito->items.size(); i++) {
+        if (carrito->items[i].producto.id == idProducto) {
+            carrito->items[i].cantidad += cantidad;
+            return;
+        }
+    }
+
+    ItemCarrito item;
+    item.producto = *producto;
+    item.cantidad = cantidad;
+
+    carrito->items.push_back(item);
+}
+
+void listarProductosCarritoPorUsuario(vector<Carrito> carritos, vector<Usuario> usuarios, int idUsuario) {
+    Usuario usuarioEncontrado;
+    bool existeUsuario = false;
+
+    for (int i = 0; i < (int)usuarios.size(); i++) {
+        if (usuarios[i].id == idUsuario) {
+            usuarioEncontrado = usuarios[i];
+            existeUsuario = true;
+        }
+    }
+
+    if (!existeUsuario) {
+        cout << "No existe el usuario." << endl;
+        return;
+    }
+
+    cout << endl;
+    cout << "PRODUCTOS DEL CARRITO POR USUARIO" << endl;
+    mostrarLinea();
+    cout << "Usuario: " << usuarioEncontrado.id << " - " << usuarioEncontrado.nombre << endl;
+
+    bool tieneCarritos = false;
+
+    for (int i = 0; i < (int)carritos.size(); i++) {
+        if (carritos[i].idUsuario == idUsuario) {
+            tieneCarritos = true;
+
+            cout << endl;
+            cout << "Carrito #" << carritos[i].idCarrito << endl;
+            cout << "Estado: " << (carritos[i].pagado ? "Pagado" : "Pendiente") << endl;
+
+            if (carritos[i].items.size() == 0) {
+                cout << "El carrito esta vacio." << endl;
+            }
+
+            for (int j = 0; j < (int)carritos[i].items.size(); j++) {
+                cout << "ID producto: " << carritos[i].items[j].producto.id << endl;
+                cout << "Nombre: " << carritos[i].items[j].producto.nombre << endl;
+                cout << "Cantidad: " << carritos[i].items[j].cantidad << endl;
+                cout << "Precio unitario: $" << carritos[i].items[j].producto.precio << endl;
+                cout << "Total producto: $" << carritos[i].items[j].producto.precio * carritos[i].items[j].cantidad << endl;
+                mostrarLinea();
+            }
+        }
+    }
+
+    if (!tieneCarritos) {
+        cout << "El usuario no tiene carritos registrados." << endl;
+    }
+}
+
+
+// =========================
+// PUNTO 2 - LUIS EL PECHICHON
+// Generar orden de compra en archivo .txt
+// =========================
+
+OrdenDeCompra crearOrdenDeCompra(int& siguienteOrden, Usuario usuario, Carrito carrito, double envio) {
+    OrdenDeCompra orden;
+
+    orden.idOrden = siguienteOrden;
+    orden.usuario = usuario;
+    orden.productos = carrito.items;
+    orden.subtotal = calcularSubtotalCarrito(carrito);
+    orden.impuestos = orden.subtotal * 0.19;
+    orden.envio = envio;
+
+    if (usuario.tieneBono == true) {
+        orden.descuento = orden.subtotal * 0.50;
+    } else {
+        orden.descuento = 0;
+    }
+
+    orden.total = orden.subtotal + orden.impuestos + orden.envio - orden.descuento;
+
+    siguienteOrden++;
+
+    return orden;
+}
+
+void guardarOrdenEnTxt(OrdenDeCompra orden) {
+    char nombreArchivo[80];
+    sprintf(nombreArchivo, "orden_%d.txt", orden.idOrden);
+
+    ofstream archivo(nombreArchivo);
+
+    if (!archivo.is_open()) {
+        throw runtime_error("No se pudo crear el archivo de la orden.");
+    }
+
+    archivo << fixed << setprecision(2);
+
+    archivo << "ORDEN DE COMPRA" << endl;
+    archivo << "IdOrden: " << orden.idOrden << endl;
+    archivo << "Usuario: " << orden.usuario.id << " - " << orden.usuario.nombre << endl;
+    archivo << endl;
+
+    archivo << "PRODUCTOS COMPRADOS" << endl;
+
+    for (int i = 0; i < (int)orden.productos.size(); i++) {
+        archivo << "Producto ID: " << orden.productos[i].producto.id << endl;
+        archivo << "Nombre: " << orden.productos[i].producto.nombre << endl;
+        archivo << "Cantidad: " << orden.productos[i].cantidad << endl;
+        archivo << "Precio unitario: $" << orden.productos[i].producto.precio << endl;
+        archivo << "Total producto: $" << orden.productos[i].producto.precio * orden.productos[i].cantidad << endl;
+        archivo << "----------------------------------------------" << endl;
+    }
+
+    archivo << endl;
+    archivo << "Subtotal: $" << orden.subtotal << endl;
+    archivo << "Impuestos: $" << orden.impuestos << endl;
+    archivo << "Envio: $" << orden.envio << endl;
+    archivo << "Descuento bono 50%: $" << orden.descuento << endl;
+    archivo << "Total: $" << orden.total << endl;
+
+    archivo.close();
+
+    cout << "Archivo generado: " << nombreArchivo << endl;
+}
+
+void guardarCarritoEnTxt(Carrito carrito, Usuario usuario) {
+    char nombreArchivo[120];
+    sprintf(nombreArchivo, "carrito_usuario_%d_carrito_%d.txt", usuario.id, carrito.idCarrito);
+
+    ofstream archivo(nombreArchivo);
+
+    if (!archivo.is_open()) {
+        throw runtime_error("No se pudo crear el archivo del carrito.");
+    }
+
+    archivo << fixed << setprecision(2);
+
+    archivo << "CARRITO DE COMPRA" << endl;
+    archivo << "Id carrito: " << carrito.idCarrito << endl;
+    archivo << "Usuario: " << usuario.id << " - " << usuario.nombre << endl;
+    archivo << "Estado: " << (carrito.pagado ? "Pagado" : "Pendiente") << endl;
+    archivo << "Bono disponible 50%: " << (usuario.tieneBono ? "SI" : "NO") << endl;
+    archivo << endl;
+
+    archivo << "PRODUCTOS" << endl;
+
+    for (int i = 0; i < (int)carrito.items.size(); i++) {
+        archivo << "Producto ID: " << carrito.items[i].producto.id << endl;
+        archivo << "Nombre: " << carrito.items[i].producto.nombre << endl;
+        archivo << "Cantidad: " << carrito.items[i].cantidad << endl;
+        archivo << "Precio unitario: $" << carrito.items[i].producto.precio << endl;
+        archivo << "Total producto: $" << carrito.items[i].producto.precio * carrito.items[i].cantidad << endl;
+        archivo << "----------------------------------------------" << endl;
+    }
+
+    archivo << "Subtotal carrito: $" << calcularSubtotalCarrito(carrito) << endl;
+
+    if (usuario.tieneBono == true) {
+        archivo << "Este usuario tiene bono del 50% para aplicar en esta compra." << endl;
+    }
+
+    archivo.close();
+
+    cout << "Archivo generado: " << nombreArchivo << endl;
+}
+
+void pagarCarrito(vector<Carrito>& carritos, vector<Usuario>& usuarios, vector<OrdenDeCompra>& ordenes, int& siguienteOrden, int idCarrito) {
+    Carrito* carrito = buscarCarrito(carritos, idCarrito);
+
+    if (carrito == NULL) {
+        throw runtime_error("No existe el carrito.");
+    }
+
+    if (carrito->pagado == true) {
+        throw runtime_error("El carrito ya fue pagado.");
+    }
+
+    if (carrito->items.size() == 0) {
+        throw runtime_error("No se puede pagar un carrito vacio.");
+    }
+
+    Usuario* usuario = buscarUsuario(usuarios, carrito->idUsuario);
+
+    if (usuario == NULL) {
+        throw runtime_error("No existe el usuario del carrito.");
+    }
+
+    OrdenDeCompra orden = crearOrdenDeCompra(siguienteOrden, *usuario, *carrito, 12000);
+
+    carrito->pagado = true;
+
+    if (usuario->tieneBono == true) {
+        usuario->tieneBono = false;
+    }
+
+    ordenes.push_back(orden);
+    guardarOrdenEnTxt(orden);
+
+    cout << "Orden generada correctamente. Total pagado: $" << fixed << setprecision(2) << orden.total << endl;
+}
+
+
+// =========================
+// PUNTO 3 - ALEJANDRO RADA
+// Listar productos mas vendidos
+// =========================
+
+void agregarVentaProducto(map<int, VentaProducto>& ventas, ItemCarrito item, int idOrden) {
+    int idProducto = item.producto.id;
+
+    if (ventas.find(idProducto) == ventas.end()) {
+        VentaProducto venta;
+        venta.idProducto = item.producto.id;
+        venta.nombreProducto = item.producto.nombre;
+        venta.cantidadVendida = 0;
+        ventas[idProducto] = venta;
+    }
+
+    ventas[idProducto].cantidadVendida += item.cantidad;
+    ventas[idProducto].ordenes.push_back(idOrden);
+}
+
+bool compararVentas(VentaProducto a, VentaProducto b) {
+    return a.cantidadVendida > b.cantidadVendida;
+}
+
+void listarProductosMasVendidos(vector<OrdenDeCompra> ordenes) {
+    map<int, VentaProducto> ventas;
+
+    for (int i = 0; i < (int)ordenes.size(); i++) {
+        for (int j = 0; j < (int)ordenes[i].productos.size(); j++) {
+            agregarVentaProducto(ventas, ordenes[i].productos[j], ordenes[i].idOrden);
+        }
+    }
+
+    vector<VentaProducto> ranking;
+
+    for (map<int, VentaProducto>::iterator it = ventas.begin(); it != ventas.end(); it++) {
+        ranking.push_back(it->second);
+    }
+
+    sort(ranking.begin(), ranking.end(), compararVentas);
+
+    cout << endl;
+    cout << "PRODUCTOS MAS VENDIDOS" << endl;
+    mostrarLinea();
+
+    if (ranking.size() == 0) {
+        cout << "No hay ventas registradas." << endl;
+        return;
+    }
+
+    for (int i = 0; i < (int)ranking.size(); i++) {
+        cout << "ID producto: " << ranking[i].idProducto << endl;
+        cout << "Nombre: " << ranking[i].nombreProducto << endl;
+        cout << "Cantidad vendida: " << ranking[i].cantidadVendida << endl;
+        cout << "Ordenes donde se vendio: ";
+
+        for (int j = 0; j < (int)ranking[i].ordenes.size(); j++) {
+            cout << "#" << ranking[i].ordenes[j] << " ";
+        }
+
+        cout << endl;
+        mostrarLinea();
+    }
+}
+
+
+// =========================
+// PUNTO 4 - ALEJANDRO RADA
+// Ganancias y bono del 50%
+// =========================
+
+void listarGananciasPlataforma(vector<OrdenDeCompra> ordenes) {
+    double subtotalGeneral = 0;
+    double impuestosGeneral = 0;
+    double envioGeneral = 0;
+    double descuentosGeneral = 0;
+    double totalGeneral = 0;
+
+    for (int i = 0; i < (int)ordenes.size(); i++) {
+        subtotalGeneral += ordenes[i].subtotal;
+        impuestosGeneral += ordenes[i].impuestos;
+        envioGeneral += ordenes[i].envio;
+        descuentosGeneral += ordenes[i].descuento;
+        totalGeneral += ordenes[i].total;
+    }
+
+    cout << endl;
+    cout << "GANANCIAS DE LA PLATAFORMA" << endl;
+    mostrarLinea();
+    cout << fixed << setprecision(2);
+    cout << "Subtotal de todas las ordenes: $" << subtotalGeneral << endl;
+    cout << "Impuestos de todas las ordenes: $" << impuestosGeneral << endl;
+    cout << "Envios cobrados: $" << envioGeneral << endl;
+    cout << "Descuentos aplicados: $" << descuentosGeneral << endl;
+    cout << "Total de todas las ordenes: $" << totalGeneral << endl;
+}
+
+void aplicarBonoSiOrdenSuperaValor(vector<Usuario>& usuarios, OrdenDeCompra orden, double valorMinimo) {
+    if (orden.total > valorMinimo) {
+        Usuario* usuario = buscarUsuario(usuarios, orden.usuario.id);
+
+        if (usuario != NULL) {
+            usuario->tieneBono = true;
+
+            cout << endl;
+            cout << "BONO ENTREGADO" << endl;
+            mostrarLinea();
+            cout << "La orden #" << orden.idOrden << " supero el valor de $" << valorMinimo << endl;
+            cout << "Usuario beneficiado: " << usuario->nombre << endl;
+            cout << "Bono para proximo carrito: 50%" << endl;
+        }
+    }
+}
+
+void revisarBonosPorOrdenes(vector<Usuario>& usuarios, vector<OrdenDeCompra> ordenes, double valorMinimo) {
+    for (int i = 0; i < (int)ordenes.size(); i++) {
+        aplicarBonoSiOrdenSuperaValor(usuarios, ordenes[i], valorMinimo);
+    }
+}
+
+
+// =========================
+// DATOS DE PRUEBA
+// =========================
+
+void cargarDatosIniciales(vector<Usuario>& usuarios, vector<Producto>& productos) {
+    Usuario u1;
+    u1.id = 1;
+    u1.nombre = "Pedro Leon";
+    u1.tieneBono = false;
+
+    Usuario u2;
+    u2.id = 2;
+    u2.nombre = "Luis El Pechichon";
+    u2.tieneBono = false;
+
+    Usuario u3;
+    u3.id = 3;
+    u3.nombre = "Alejandro Rada";
+    u3.tieneBono = false;
+
+    usuarios.push_back(u1);
+    usuarios.push_back(u2);
+    usuarios.push_back(u3);
+
+    Producto p1;
+    p1.id = 101;
+    p1.nombre = "Teclado mecanico";
+    p1.precio = 95000;
+
+    Producto p2;
+    p2.id = 102;
+    p2.nombre = "Mouse gamer";
+    p2.precio = 70000;
+
+    Producto p3;
+    p3.id = 103;
+    p3.nombre = "Monitor 24 pulgadas";
+    p3.precio = 520000;
+
+    Producto p4;
+    p4.id = 104;
+    p4.nombre = "Audifonos";
+    p4.precio = 120000;
+
+    Producto p5;
+    p5.id = 105;
+    p5.nombre = "Base refrigerante";
+    p5.precio = 85000;
+
+    productos.push_back(p1);
+    productos.push_back(p2);
+    productos.push_back(p3);
+    productos.push_back(p4);
+    productos.push_back(p5);
+}
+
+void ejecutarDemostracion() {
+    vector<Usuario> usuarios;
+    vector<Producto> productos;
+    vector<Carrito> carritos;
+    vector<OrdenDeCompra> ordenes;
+
+    int siguienteCarrito = 1;
+    int siguienteOrden = 1;
+
+    cargarDatosIniciales(usuarios, productos);
+
+
+    crearCarrito(carritos, usuarios, siguienteCarrito, 1);
+    crearCarrito(carritos, usuarios, siguienteCarrito, 2);
+    crearCarrito(carritos, usuarios, siguienteCarrito, 3);
+
+    agregarProductoAlCarrito(carritos, productos, 1, 101, 2);
+    agregarProductoAlCarrito(carritos, productos, 1, 102, 1);
+    agregarProductoAlCarrito(carritos, productos, 1, 103, 1);
+
+    agregarProductoAlCarrito(carritos, productos, 2, 102, 3);
+    agregarProductoAlCarrito(carritos, productos, 2, 104, 1);
+
+    agregarProductoAlCarrito(carritos, productos, 3, 101, 1);
+    agregarProductoAlCarrito(carritos, productos, 3, 105, 2);
+
+    listarProductosCarritoPorUsuario(carritos, usuarios, 1);
+    listarProductosCarritoPorUsuario(carritos, usuarios, 2);
+    listarProductosCarritoPorUsuario(carritos, usuarios, 3);
+
+    guardarCarritoEnTxt(carritos[0], usuarios[0]);
+    guardarCarritoEnTxt(carritos[1], usuarios[1]);
+    guardarCarritoEnTxt(carritos[2], usuarios[2]);
+
+    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 1);
+    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 2);
+    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 3);
+
+    revisarBonosPorOrdenes(usuarios, ordenes, 150000);
+
+    crearCarrito(carritos, usuarios, siguienteCarrito, 1);
+    agregarProductoAlCarrito(carritos, productos, 4, 104, 2);
+    guardarCarritoEnTxt(carritos[3], usuarios[0]);
+    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 4);
+
+    listarProductosMasVendidos(ordenes);
+    listarGananciasPlataforma(ordenes);
+}
+
+
+// =========================
+// MAIN
+// =========================
+
+int main() {
+    try {
+        ejecutarDemostracion();
+    } catch (exception& e) {
+        cout << "Error: " << e.what() << endl;
+    }
+
+    return 0;
+}
