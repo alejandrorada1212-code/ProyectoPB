@@ -101,6 +101,8 @@ double calcularSubtotalCarrito(Carrito carrito) {
 void mostrarLinea() {
     cout << "----------------------------------------------" << endl;
 }
+
+
 // =========================
 // PUNTO 1 - PEDRO LEON
 // Listar productos del carrito por usuario
@@ -229,7 +231,6 @@ void listarProductosCarritoPorUsuario(vector<Carrito> carritos, vector<Usuario> 
 }
 
 
-
 // =========================
 // PUNTO 2 - LUIS EL PECHICHON
 // Generar orden de compra en archivo .txt
@@ -241,15 +242,12 @@ OrdenDeCompra crearOrdenDeCompra(int& siguienteOrden, Usuario usuario, Carrito c
     orden.idOrden = siguienteOrden;
     orden.usuario = usuario;
     orden.productos = carrito.items;
-
-    double subtotalCalculado = calcularSubtotalCarrito(carrito);
-
-    orden.subtotal = subtotalCalculado;
-    orden.impuestos = subtotalCalculado * 0.19;
+    orden.subtotal = calcularSubtotalCarrito(carrito);
+    orden.impuestos = orden.subtotal * 0.19;
     orden.envio = envio;
 
-    if (usuario.tieneBono) {
-        orden.descuento = subtotalCalculado * 0.50;
+    if (usuario.tieneBono == true) {
+        orden.descuento = orden.subtotal * 0.50;
     } else {
         orden.descuento = 0;
     }
@@ -263,157 +261,120 @@ OrdenDeCompra crearOrdenDeCompra(int& siguienteOrden, Usuario usuario, Carrito c
 
 void guardarOrdenEnTxt(OrdenDeCompra orden) {
     char nombreArchivo[80];
-    sprintf(nombreArchivo, "orden_compra_%d.txt", orden.idOrden);
+    sprintf(nombreArchivo, "orden_%d.txt", orden.idOrden);
 
     ofstream archivo(nombreArchivo);
 
     if (!archivo.is_open()) {
-        throw runtime_error("No fue posible crear el archivo de la orden.");
+        throw runtime_error("No se pudo crear el archivo de la orden.");
     }
 
     archivo << fixed << setprecision(2);
 
-    archivo << "==============================================" << endl;
-    archivo << "              ORDEN DE COMPRA                 " << endl;
-    archivo << "==============================================" << endl;
-    archivo << "Numero de orden: " << orden.idOrden << endl;
+    archivo << "ORDEN DE COMPRA" << endl;
+    archivo << "IdOrden: " << orden.idOrden << endl;
     archivo << "Usuario: " << orden.usuario.id << " - " << orden.usuario.nombre << endl;
-    archivo << "==============================================" << endl;
     archivo << endl;
 
-    archivo << "DETALLE DE PRODUCTOS" << endl;
-    archivo << "----------------------------------------------" << endl;
+    archivo << "PRODUCTOS COMPRADOS" << endl;
 
     for (int i = 0; i < (int)orden.productos.size(); i++) {
-        double totalProducto = orden.productos[i].producto.precio * orden.productos[i].cantidad;
-
         archivo << "Producto ID: " << orden.productos[i].producto.id << endl;
         archivo << "Nombre: " << orden.productos[i].producto.nombre << endl;
-        archivo << "Cantidad comprada: " << orden.productos[i].cantidad << endl;
+        archivo << "Cantidad: " << orden.productos[i].cantidad << endl;
         archivo << "Precio unitario: $" << orden.productos[i].producto.precio << endl;
-        archivo << "Total producto: $" << totalProducto << endl;
+        archivo << "Total producto: $" << orden.productos[i].producto.precio * orden.productos[i].cantidad << endl;
         archivo << "----------------------------------------------" << endl;
     }
 
     archivo << endl;
-    archivo << "RESUMEN DE PAGO" << endl;
-    archivo << "----------------------------------------------" << endl;
     archivo << "Subtotal: $" << orden.subtotal << endl;
-    archivo << "Impuestos IVA 19%: $" << orden.impuestos << endl;
-    archivo << "Costo de envio: $" << orden.envio << endl;
-    archivo << "Descuento aplicado: $" << orden.descuento << endl;
-    archivo << "TOTAL A PAGAR: $" << orden.total << endl;
-    archivo << "==============================================" << endl;
+    archivo << "Impuestos: $" << orden.impuestos << endl;
+    archivo << "Envio: $" << orden.envio << endl;
+    archivo << "Descuento bono 50%: $" << orden.descuento << endl;
+    archivo << "Total: $" << orden.total << endl;
 
     archivo.close();
 
-    cout << "Orden guardada en archivo: " << nombreArchivo << endl;
+    cout << "Archivo generado: " << nombreArchivo << endl;
 }
 
 void guardarCarritoEnTxt(Carrito carrito, Usuario usuario) {
     char nombreArchivo[120];
-    sprintf(nombreArchivo, "reporte_carrito_usuario_%d_%d.txt", usuario.id, carrito.idCarrito);
+    sprintf(nombreArchivo, "carrito_usuario_%d_carrito_%d.txt", usuario.id, carrito.idCarrito);
 
     ofstream archivo(nombreArchivo);
 
     if (!archivo.is_open()) {
-        throw runtime_error("No fue posible crear el archivo del carrito.");
+        throw runtime_error("No se pudo crear el archivo del carrito.");
     }
 
     archivo << fixed << setprecision(2);
 
-    archivo << "==============================================" << endl;
-    archivo << "              REPORTE DE CARRITO              " << endl;
-    archivo << "==============================================" << endl;
-    archivo << "Carrito ID: " << carrito.idCarrito << endl;
+    archivo << "CARRITO DE COMPRA" << endl;
+    archivo << "Id carrito: " << carrito.idCarrito << endl;
     archivo << "Usuario: " << usuario.id << " - " << usuario.nombre << endl;
     archivo << "Estado: " << (carrito.pagado ? "Pagado" : "Pendiente") << endl;
-    archivo << "Bono 50% disponible: " << (usuario.tieneBono ? "SI" : "NO") << endl;
-    archivo << "==============================================" << endl;
+    archivo << "Bono disponible 50%: " << (usuario.tieneBono ? "SI" : "NO") << endl;
     archivo << endl;
 
-    archivo << "PRODUCTOS DEL CARRITO" << endl;
-    archivo << "----------------------------------------------" << endl;
-
-    if (carrito.items.size() == 0) {
-        archivo << "El carrito no tiene productos registrados." << endl;
-    }
+    archivo << "PRODUCTOS" << endl;
 
     for (int i = 0; i < (int)carrito.items.size(); i++) {
-        double totalProducto = carrito.items[i].producto.precio * carrito.items[i].cantidad;
-
         archivo << "Producto ID: " << carrito.items[i].producto.id << endl;
         archivo << "Nombre: " << carrito.items[i].producto.nombre << endl;
         archivo << "Cantidad: " << carrito.items[i].cantidad << endl;
-        archivo << "Valor unitario: $" << carrito.items[i].producto.precio << endl;
-        archivo << "Valor total producto: $" << totalProducto << endl;
+        archivo << "Precio unitario: $" << carrito.items[i].producto.precio << endl;
+        archivo << "Total producto: $" << carrito.items[i].producto.precio * carrito.items[i].cantidad << endl;
         archivo << "----------------------------------------------" << endl;
     }
 
-    archivo << "Subtotal del carrito: $" << calcularSubtotalCarrito(carrito) << endl;
+    archivo << "Subtotal carrito: $" << calcularSubtotalCarrito(carrito) << endl;
 
-    if (usuario.tieneBono) {
-        archivo << "Observacion: este usuario tiene bono del 50% para esta compra." << endl;
+    if (usuario.tieneBono == true) {
+        archivo << "Este usuario tiene bono del 50% para aplicar en esta compra." << endl;
     }
-
-    archivo << "==============================================" << endl;
 
     archivo.close();
 
-    cout << "Carrito guardado en archivo: " << nombreArchivo << endl;
+    cout << "Archivo generado: " << nombreArchivo << endl;
 }
 
-void pagarCarrito(vector<Carrito>& carritos,
-                  vector<Usuario>& usuarios,
-                  vector<OrdenDeCompra>& ordenes,
-                  int& siguienteOrden,
-                  int idCarrito) {
-
+void pagarCarrito(vector<Carrito>& carritos, vector<Usuario>& usuarios, vector<OrdenDeCompra>& ordenes, int& siguienteOrden, int idCarrito) {
     Carrito* carrito = buscarCarrito(carritos, idCarrito);
 
     if (carrito == NULL) {
-        throw runtime_error("Carrito no encontrado para pago.");
+        throw runtime_error("No existe el carrito.");
     }
 
-    if (carrito->pagado) {
-        throw runtime_error("Este carrito ya fue pagado anteriormente.");
+    if (carrito->pagado == true) {
+        throw runtime_error("El carrito ya fue pagado.");
     }
 
     if (carrito->items.size() == 0) {
-        throw runtime_error("No se puede pagar un carrito sin productos.");
+        throw runtime_error("No se puede pagar un carrito vacio.");
     }
 
     Usuario* usuario = buscarUsuario(usuarios, carrito->idUsuario);
 
     if (usuario == NULL) {
-        throw runtime_error("No se encontro el usuario asociado al carrito.");
+        throw runtime_error("No existe el usuario del carrito.");
     }
 
-    double valorEnvio = 12000;
-    bool teniaBonoAntesDelPago = usuario->tieneBono;
-
-    OrdenDeCompra orden = crearOrdenDeCompra(
-        siguienteOrden,
-        *usuario,
-        *carrito,
-        valorEnvio
-    );
+    OrdenDeCompra orden = crearOrdenDeCompra(siguienteOrden, *usuario, *carrito, 12000);
 
     carrito->pagado = true;
 
-    if (teniaBonoAntesDelPago) {
+    if (usuario->tieneBono == true) {
         usuario->tieneBono = false;
     }
 
     ordenes.push_back(orden);
-
     guardarOrdenEnTxt(orden);
 
-    cout << endl;
-    cout << "Pago realizado correctamente." << endl;
-    cout << "Orden generada: #" << orden.idOrden << endl;
-    cout << "Total pagado: $" << fixed << setprecision(2) << orden.total << endl;
-    }
+    cout << "Orden generada correctamente. Total pagado: $" << fixed << setprecision(2) << orden.total << endl;
+}
+
 
 // =========================
 // PUNTO 3 - ALEJANDRO RADA
@@ -540,107 +501,112 @@ void revisarBonosPorOrdenes(vector<Usuario>& usuarios, vector<OrdenDeCompra> ord
 // DATOS DE PRUEBA
 // =========================
 
-void cargarDatosIniciales(vector<Usuario>& usuarios, vector<Producto>& productos) {
-    Usuario u1;
-    u1.id = 1;
-    u1.nombre = "Pedro Leon";
-    u1.tieneBono = false;
+void cargarUsuarios(vector<Usuario>& usuarios) {
+    ifstream archivo("Usuarios.txt");
 
-    Usuario u2;
-    u2.id = 2;
-    u2.nombre = "Luis El Pechichon";
-    u2.tieneBono = false;
+    if (!archivo.is_open()) {
+        cout << "No se pudo abrir Usuarios.txt" << endl;
+        return;
+    }
 
-    Usuario u3;
-    u3.id = 3;
-    u3.nombre = "Alejandro Rada";
-    u3.tieneBono = false;
+    string linea;
 
-    usuarios.push_back(u1);
-    usuarios.push_back(u2);
-    usuarios.push_back(u3);
+    getline(archivo, linea); // encabezado
 
-    Producto p1;
-    p1.id = 101;
-    p1.nombre = "Teclado mecanico";
-    p1.precio = 95000;
+    while (getline(archivo, linea)) {
+        stringstream ss(linea);
 
-    Producto p2;
-    p2.id = 102;
-    p2.nombre = "Mouse gamer";
-    p2.precio = 70000;
+        Usuario u;
+        string temp;
 
-    Producto p3;
-    p3.id = 103;
-    p3.nombre = "Monitor 24 pulgadas";
-    p3.precio = 520000;
+        getline(ss, temp, ',');
+        u.id = atoi(temp.c_str());
 
-    Producto p4;
-    p4.id = 104;
-    p4.nombre = "Audifonos";
-    p4.precio = 120000;
+        getline(ss, u.nombre, ',');
 
-    Producto p5;
-    p5.id = 105;
-    p5.nombre = "Base refrigerante";
-    p5.precio = 85000;
+        // Saltar correo
+        getline(ss, temp, ',');
 
-    productos.push_back(p1);
-    productos.push_back(p2);
-    productos.push_back(p3);
-    productos.push_back(p4);
-    productos.push_back(p5);
+        // Saltar contraseña
+        getline(ss, temp, ',');
+
+        // Saltar dirección
+        getline(ss, temp, ',');
+
+        // Saltar método de pago
+        getline(ss, temp);
+
+        u.tieneBono = false;
+
+        usuarios.push_back(u);
+    }
+
+    archivo.close();
+}
+void cargarProductos(vector<Producto>& productos) {
+    ifstream archivo("Productos.txt");
+
+    if (!archivo.is_open()) {
+        cout << "No se pudo abrir Productos.txt" << endl;
+        return;
+    }
+
+    string linea;
+
+    getline(archivo, linea); // encabezado
+
+    while (getline(archivo, linea)) {
+        stringstream ss(linea);
+
+        Producto p;
+        string temp;
+
+        getline(ss, temp, ',');
+        p.id = atoi(temp.c_str());
+
+        getline(ss, p.nombre, ',');
+
+        // Saltar descripción
+        getline(ss, temp, ',');
+
+        getline(ss, temp, ',');
+        p.precio = atof(temp.c_str());
+
+        productos.push_back(p);
+    }
+
+    archivo.close();
+}
+
 }
 
 void ejecutarDemostracion() {
+    
+    cargarDatosIniciales(usuarios, productos);
+    crearCarrito(carritos, usuarios, siguienteCarrito, 1);
+    crearCarrito(carritos, usuarios, siguienteCarrito, 2);
+    crearCarrito(carritos, usuarios, siguienteCarrito, 3);
+
+    agregarProductoAlCarrito(carritos, productos, 1, 1, 2);
+    agregarProductoAlCarrito(carritos, productos, 1, 2, 1);
+    agregarProductoAlCarrito(carritos, productos, 1, 3, 1);
+
+    agregarProductoAlCarrito(carritos, productos, 2, 2, 3);
+    agregarProductoAlCarrito(carritos, productos, 2, 4, 1);
+
+    agregarProductoAlCarrito(carritos, productos, 3, 1, 1);
+    agregarProductoAlCarrito(carritos, productos, 3, 5, 2);
+    
     vector<Usuario> usuarios;
+
+
     vector<Producto> productos;
     vector<Carrito> carritos;
     vector<OrdenDeCompra> ordenes;
 
     int siguienteCarrito = 1;
     int siguienteOrden = 1;
-
-    cargarDatosIniciales(usuarios, productos);
-
-
-    crearCarrito(carritos, usuarios, siguienteCarrito, 1);
-    crearCarrito(carritos, usuarios, siguienteCarrito, 2);
-    crearCarrito(carritos, usuarios, siguienteCarrito, 3);
-
-    agregarProductoAlCarrito(carritos, productos, 1, 101, 2);
-    agregarProductoAlCarrito(carritos, productos, 1, 102, 1);
-    agregarProductoAlCarrito(carritos, productos, 1, 103, 1);
-
-    agregarProductoAlCarrito(carritos, productos, 2, 102, 3);
-    agregarProductoAlCarrito(carritos, productos, 2, 104, 1);
-
-    agregarProductoAlCarrito(carritos, productos, 3, 101, 1);
-    agregarProductoAlCarrito(carritos, productos, 3, 105, 2);
-
-    listarProductosCarritoPorUsuario(carritos, usuarios, 1);
-    listarProductosCarritoPorUsuario(carritos, usuarios, 2);
-    listarProductosCarritoPorUsuario(carritos, usuarios, 3);
-
-    guardarCarritoEnTxt(carritos[0], usuarios[0]);
-    guardarCarritoEnTxt(carritos[1], usuarios[1]);
-    guardarCarritoEnTxt(carritos[2], usuarios[2]);
-
-    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 1);
-    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 2);
-    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 3);
-
-    revisarBonosPorOrdenes(usuarios, ordenes, 150000);
-
-    crearCarrito(carritos, usuarios, siguienteCarrito, 1);
-    agregarProductoAlCarrito(carritos, productos, 4, 104, 2);
-    guardarCarritoEnTxt(carritos[3], usuarios[0]);
-    pagarCarrito(carritos, usuarios, ordenes, siguienteOrden, 4);
-
-    listarProductosMasVendidos(ordenes);
-    listarGananciasPlataforma(ordenes);
-}
-
+   
 
 // =========================
 // MAIN
